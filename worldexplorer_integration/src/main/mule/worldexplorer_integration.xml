@@ -1,0 +1,572 @@
+
+<mule xmlns:wsc="http://www.mulesoft.org/schema/mule/wsc"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+      http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+      http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+      http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+      http://www.mulesoft.org/schema/mule/wsc http://www.mulesoft.org/schema/mule/wsc/current/mule-wsc.xsd">
+
+    <!-- ===================================================== -->
+    <!-- CONFIGURATIONS                                        -->
+    <!-- ===================================================== -->
+
+   
+<http:listener-config name="HTTP_Listener_config">
+    <http:listener-connection host="0.0.0.0" port="8090"/>
+
+    <http:listener-interceptors>
+        <http:cors-interceptor>
+            <http:origins>
+                <http:origin url="http://127.0.0.1:5500" accessControlMaxAge="600">
+                    <http:allowed-methods>
+                        <http:method methodName="GET"/>
+                        <http:method methodName="OPTIONS"/>
+                    </http:allowed-methods>
+                    <http:allowed-headers>
+                        <http:header headerName="Content-Type"/>
+                    </http:allowed-headers>
+                </http:origin>
+            </http:origins>
+        </http:cors-interceptor>
+    </http:listener-interceptors>
+</http:listener-config>
+
+    <http:request-config name="HTTP_Request_PHP">
+        <http:request-connection host="localhost" port="8002" protocol="HTTP"/>
+    </http:request-config>
+
+    <!-- Country SOAP service -->
+    <wsc:config name="Web_Service_Consumer_Config">
+        <wsc:connection
+            wsdlLocation="http://localhost:8084/webservice2-soap/services/CountryServiceImplPort?wsdl"
+            service="CountryInfoService"
+            port="CountryServiceImplPort"
+            address="http://localhost:8084/webservice2-soap/services/CountryServiceImplPort"/>
+    </wsc:config>
+
+    <!-- Event SOAP service -->
+    <wsc:config name="Event_Service_Consumer_Config">
+        <wsc:connection
+            wsdlLocation="http://localhost:8084/webservice2-soap/services/EventService?wsdl"
+            service="EventService"
+            port="EventServiceImplPort"
+            address="http://localhost:8084/webservice2-soap/services/EventService"/>
+    </wsc:config>
+
+
+    <!-- ===================================================== -->
+    <!-- 1. COUNTRY INFO: PHP REST + SOAP                      -->
+    <!-- GET /country-info/{code}                              -->
+    <!-- ===================================================== -->
+
+    <flow name="countryIntegrationFlowFlow">
+
+        <http:listener
+            config-ref="HTTP_Listener_config"
+            path="/country-info/{code}"
+            allowedMethods="GET"
+            doc:name="Country Info HTTP Listener"/>
+
+        <set-variable
+            variableName="code"
+            value="#[attributes.uriParams.code]"/>
+
+        <http:request
+            method="GET"
+            config-ref="HTTP_Request_PHP"
+            path="#['/countries/' ++ vars.code]"
+            doc:name="Get Country from PHP"/>
+
+        <set-variable
+            variableName="phpCountry"
+            value="#[payload]"/>
+
+        <ee:transform doc:name="Prepare CountryName SOAP Request">
+            <ee:message>
+                <ee:set-payload><![CDATA[
+%dw 2.0
+output application/xml
+ns wor http://worldexplorer.com/
+---
+{
+    wor#CountryName: {
+        sCountryISOCode: vars.code
+    }
+}
+                ]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+        <wsc:consume
+            operation="CountryName"
+            config-ref="Web_Service_Consumer_Config"
+            doc:name="Call Country SOAP Service"/>
+
+        <ee:transform doc:name="Combine Country Information">
+            <ee:message>
+                <ee:set-payload><![CDATA[
+%dw 2.0
+output application/json
+---
+{
+    source: "Mule ESB",
+    country: vars.phpCountry,
+    soapCountryName: payload.body.CountryNameResponse.return
+}
+                ]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+    </flow>
+
+
+    <!-- ===================================================== -->
+    <!-- 2. COUNTRY CAPITAL                                    -->
+    <!-- GET /country-capital/{code}                           -->
+    <!-- ===================================================== -->
+
+    <flow name="countryCapitalFlow">
+
+        <http:listener
+            config-ref="HTTP_Listener_config"
+            path="/country-capital/{code}"
+            allowedMethods="GET"/>
+
+        <set-variable
+            variableName="code"
+            value="#[attributes.uriParams.code]"/>
+
+        <ee:transform doc:name="Prepare CapitalCity SOAP Request">
+            <ee:message>
+                <ee:set-payload><![CDATA[
+%dw 2.0
+output application/xml
+ns wor http://worldexplorer.com/
+---
+{
+    wor#CapitalCity: {
+        sCountryISOCode: vars.code
+    }
+}
+                ]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+        <wsc:consume
+            operation="CapitalCity"
+            config-ref="Web_Service_Consumer_Config"/>
+
+        <ee:transform doc:name="Format Capital Response">
+            <ee:message>
+                <ee:set-payload><![CDATA[
+%dw 2.0
+output application/json
+---
+{
+    source: "Mule ESB",
+    countryCode: vars.code,
+    capital: payload.body.CapitalCityResponse.return
+}
+                ]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+    </flow>
+
+
+    <!-- ===================================================== -->
+    <!-- 3. COUNTRY CURRENCY                                   -->
+    <!-- GET /country-currency/{code}                          -->
+    <!-- ===================================================== -->
+
+    <flow name="countryCurrencyFlow">
+
+        <http:listener
+            config-ref="HTTP_Listener_config"
+            path="/country-currency/{code}"
+            allowedMethods="GET"/>
+
+        <set-variable
+            variableName="code"
+            value="#[attributes.uriParams.code]"/>
+
+        <ee:transform doc:name="Prepare CountryCurrency SOAP Request">
+            <ee:message>
+                <ee:set-payload><![CDATA[
+%dw 2.0
+output application/xml
+ns wor http://worldexplorer.com/
+---
+{
+    wor#CountryCurrency: {
+        sCountryISOCode: vars.code
+    }
+}
+                ]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+        <wsc:consume
+            operation="CountryCurrency"
+            config-ref="Web_Service_Consumer_Config"/>
+
+        <ee:transform doc:name="Format Currency Response">
+            <ee:message>
+                <ee:set-payload><![CDATA[
+%dw 2.0
+output application/json
+---
+{
+    source: "Mule ESB",
+    countryCode: vars.code,
+    currency: payload.body.CountryCurrencyResponse.return
+}
+                ]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+    </flow>
+
+
+    <!-- ===================================================== -->
+    <!-- 4. COUNTRY FLAG                                       -->
+    <!-- GET /country-flag/{code}                              -->
+    <!-- ===================================================== -->
+
+    <flow name="countryFlagFlow">
+
+        <http:listener
+            config-ref="HTTP_Listener_config"
+            path="/country-flag/{code}"
+            allowedMethods="GET"/>
+
+        <set-variable
+            variableName="code"
+            value="#[attributes.uriParams.code]"/>
+
+        <ee:transform doc:name="Prepare CountryFlag SOAP Request">
+            <ee:message>
+                <ee:set-payload><![CDATA[
+%dw 2.0
+output application/xml
+ns wor http://worldexplorer.com/
+---
+{
+    wor#CountryFlag: {
+        sCountryISOCode: vars.code
+    }
+}
+                ]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+        <wsc:consume
+            operation="CountryFlag"
+            config-ref="Web_Service_Consumer_Config"/>
+
+        <ee:transform doc:name="Format Flag Response">
+            <ee:message>
+                <ee:set-payload><![CDATA[
+%dw 2.0
+output application/json
+---
+{
+    source: "Mule ESB",
+    countryCode: vars.code,
+    flag: payload.body.CountryFlagResponse.return
+}
+                ]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+    </flow>
+
+
+    <!-- ===================================================== -->
+    <!-- 5. FULL COUNTRY INFORMATION                           -->
+    <!-- GET /country-full-info/{code}                         -->
+    <!-- ===================================================== -->
+
+    <flow name="countryFullInfoFlow">
+
+        <http:listener
+            config-ref="HTTP_Listener_config"
+            path="/country-full-info/{code}"
+            allowedMethods="GET"/>
+
+        <set-variable
+            variableName="code"
+            value="#[attributes.uriParams.code]"/>
+
+		<ee:transform doc:name="Prepare FullCountryInfo SOAP Request">
+		    <ee:message>
+		        <ee:set-payload><![CDATA[
+		%dw 2.0
+		output application/xml
+		ns wor http://worldexplorer.com/
+		---
+		{
+		    wor#FullCountryInfo: {
+		        sCountryISOCode: vars.code
+		    }
+		}
+		        ]]></ee:set-payload>
+		    </ee:message>
+		</ee:transform>
+
+        <wsc:consume
+            operation="FullCountryInfo"
+            config-ref="Web_Service_Consumer_Config"/>
+
+        <ee:transform doc:name="Format Full Country Response">
+            <ee:message>
+                <ee:set-payload><![CDATA[
+%dw 2.0
+output application/json
+---
+{
+    source: "Mule ESB",
+    countryCode: vars.code,
+    fullCountryInfo: payload.body.FullCountryInfoResponse.return
+}
+                ]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+    </flow>
+
+
+    <!-- ===================================================== -->
+    <!-- 6. CURRENCY NAME                                      -->
+    <!-- GET /currency-name/{currencyCode}                    -->
+    <!-- ===================================================== -->
+
+    <flow name="currencyNameFlow">
+
+        <http:listener
+            config-ref="HTTP_Listener_config"
+            path="/currency-name/{currencyCode}"
+            allowedMethods="GET"/>
+
+        <set-variable
+            variableName="currencyCode"
+            value="#[attributes.uriParams.currencyCode]"/>
+
+        <ee:transform doc:name="Prepare CurrencyName SOAP Request">
+            <ee:message>
+                <ee:set-payload><![CDATA[
+%dw 2.0
+output application/xml
+ns wor http://worldexplorer.com/
+---
+{
+    wor#CurrencyName: {
+        sCurrencyISOCode: vars.currencyCode
+    }
+}
+                ]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+        <wsc:consume
+            operation="CurrencyName"
+            config-ref="Web_Service_Consumer_Config"/>
+
+        <ee:transform doc:name="Format Currency Name Response">
+            <ee:message>
+                <ee:set-payload><![CDATA[
+%dw 2.0
+output application/json
+---
+{
+    source: "Mule ESB",
+    currencyCode: vars.currencyCode,
+    currencyName: payload.body.CurrencyNameResponse.return
+}
+                ]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+    </flow>
+
+
+    <!-- ===================================================== -->
+    <!-- 7. COUNTRY LIST                                       -->
+    <!-- GET /country-list                                     -->
+    <!-- ===================================================== -->
+
+    <flow name="countryListFlow">
+
+        <http:listener
+            config-ref="HTTP_Listener_config"
+            path="/country-list"
+            allowedMethods="GET"/>
+
+        <ee:transform doc:name="Prepare Country List SOAP Request">
+            <ee:message>
+                <ee:set-payload><![CDATA[
+%dw 2.0
+output application/xml
+ns wor http://worldexplorer.com/
+---
+{
+    wor#ListOfCountryNamesByCode: {}
+}
+                ]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+        <wsc:consume
+            operation="ListOfCountryNamesByCode"
+            config-ref="Web_Service_Consumer_Config"/>
+
+        <ee:transform doc:name="Format Country List Response">
+            <ee:message>
+                <ee:set-payload><![CDATA[
+%dw 2.0
+output application/json
+---
+{
+    source: "Mule ESB",
+    countries: payload.body.ListOfCountryNamesByCodeResponse.return
+}
+                ]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+    </flow>
+
+
+    <!-- ===================================================== -->
+    <!-- 8. CONTINENT LIST                                     -->
+    <!-- GET /country-continents                               -->
+    <!-- ===================================================== -->
+
+    <flow name="continentListFlow">
+
+        <http:listener
+            config-ref="HTTP_Listener_config"
+            path="/country-continents"
+            allowedMethods="GET"/>
+
+        <ee:transform doc:name="Prepare Continents SOAP Request">
+            <ee:message>
+                <ee:set-payload><![CDATA[
+%dw 2.0
+output application/xml
+ns wor http://worldexplorer.com/
+---
+{
+    wor#ListOfContinentsByName: {}
+}
+                ]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+        <wsc:consume
+            operation="ListOfContinentsByName"
+            config-ref="Web_Service_Consumer_Config"/>
+
+        <ee:transform doc:name="Format Continents Response">
+            <ee:message>
+                <ee:set-payload><![CDATA[
+%dw 2.0
+output application/json
+---
+{
+    source: "Mule ESB",
+    continents: payload.body.ListOfContinentsByNameResponse.return
+}
+                ]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+    </flow>
+
+
+    <!-- ===================================================== -->
+    <!-- 9. PLACES: PHP REST PROXY                             -->
+    <!-- GET /places                                          -->
+    <!-- ===================================================== -->
+
+    <flow name="getAllPlacesFlow">
+
+        <http:listener
+            config-ref="HTTP_Listener_config"
+            path="/places"
+            allowedMethods="GET"/>
+
+        <http:request
+            method="GET"
+            config-ref="HTTP_Request_PHP"
+            path="/places">
+            <http:query-params><![CDATA[#[attributes.queryParams]]]></http:query-params>
+        </http:request>
+
+    </flow>
+
+
+    <!-- ===================================================== -->
+    <!-- 10. EVENTS BY PLACE ID: SOAP                          -->
+    <!-- GET /events/{placeId}                                -->
+    <!-- ===================================================== -->
+
+    <flow name="getEventsByPlaceIdFlow">
+
+        <http:listener
+            config-ref="HTTP_Listener_config"
+            path="/events/{placeId}"
+            allowedMethods="GET"
+            doc:name="Events HTTP Listener"/>
+
+        <set-variable
+            variableName="placeId"
+            value="#[attributes.uriParams.placeId as Number]"/>
+
+        <ee:transform doc:name="Prepare GetEventsByPlaceId">
+            <ee:message>
+                <ee:set-payload><![CDATA[
+%dw 2.0
+output application/xml
+ns wor http://worldexplorer.com/
+---
+{
+    wor#getEventsByPlaceId: {
+        placeId: vars.placeId
+    }
+}
+                ]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+        <wsc:consume
+            operation="getEventsByPlaceId"
+            config-ref="Event_Service_Consumer_Config"
+            doc:name="Call Event SOAP Service"/>
+
+        <ee:transform doc:name="Format Events Response">
+            <ee:message>
+                <ee:set-payload><![CDATA[
+%dw 2.0
+output application/json
+---
+{
+    source: "Mule ESB",
+    placeId: vars.placeId,
+    events: read(
+        payload.body.getEventsByPlaceIdResponse.return,
+        "application/json"
+    )
+}
+                ]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+    </flow>
+
+</mule>

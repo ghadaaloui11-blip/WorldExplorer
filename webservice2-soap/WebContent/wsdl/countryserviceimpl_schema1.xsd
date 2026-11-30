@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?><xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:tns="http://worldexplorer.com/" attributeFormDefault="unqualified" elementFormDefault="qualified" targetNamespace="http://worldexplorer.com/">
+  <xsd:element name="getCountryInfo" type="tns:getCountryInfo"/>
+  <xsd:complexType name="getCountryInfo">
+    <xsd:sequence>
+      <xsd:element minOccurs="0" name="code" type="xsd:string"/>
+    </xsd:sequence>
+  </xsd:complexType>
+  <xsd:element name="getCountryInfoResponse" type="tns:getCountryInfoResponse"/>
+  <xsd:complexType name="getCountryInfoResponse">
+    <xsd:sequence>
+      <xsd:element minOccurs="0" name="return" type="xsd:string"/>
+    </xsd:sequence>
+  </xsd:complexType>
+</xsd:schema>

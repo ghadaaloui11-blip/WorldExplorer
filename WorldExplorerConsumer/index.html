@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>World Explorer</title>
+
+    <link rel="stylesheet" href="style.css" />
+  </head>
+
+  <body>
+    <!-- HEADER -->
+    <header class="topbar">
+      <a class="brand" href="#">
+        <span class="brand-icon">🌍</span>
+        <span>World Explorer</span>
+      </a>
+
+      <span class="status">
+        <span class="status-dot"></span>
+        Local services consumer
+      </span>
+    </header>
+
+    <main class="page">
+      <!-- HERO SECTION -->
+      <section class="hero">
+        <div>
+          <p class="eyebrow">DISCOVER THE WORLD</p>
+
+          <h1>Explore beyond borders.</h1>
+
+          <p class="hero-copy">
+            Find countries, discover places, save favorites and explore your
+            travel history.
+          </p>
+        </div>
+
+        <div class="hero-globe">🌐</div>
+      </section>
+
+      <!-- NAVIGATION -->
+      <nav class="tabs">
+        <button class="tab active" data-tab="discover">Discover</button>
+
+        <button class="tab" data-tab="favorites">Favorites</button>
+
+        <button class="tab" data-tab="history">History</button>
+
+        <button class="tab" data-tab="compare">Compare</button>
+
+        <button class="tab" data-tab="services">Integrated services</button>
+      </nav>
+
+      <!-- ================= DISCOVER ================= -->
+
+      <section class="panel active" id="panel-discover">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">SEARCH & DISCOVERY</p>
+            <h2>Find your next destination</h2>
+          </div>
+
+          <span class="api-label"> PHP REST · :8002 </span>
+        </div>
+
+        <!-- SEARCH -->
+        <form id="searchForm" class="search-box">
+          <label class="sr-only" for="searchQuery">
+            Search countries or places
+          </label>
+
+          <input
+            id="searchQuery"
+            type="search"
+            placeholder="Search a country or tourist place..."
+          />
+
+          <button class="primary-btn" type="submit">Search</button>
+        </form>
+
+        <!-- FILTERS -->
+        <div class="filters">
+          <div class="field">
+            <label for="countryFilter"> Country code </label>
+
+            <input
+              id="countryFilter"
+              type="text"
+              placeholder="e.g. TN"
+              maxlength="3"
+            />
+          </div>
+
+          <div class="field">
+            <label for="categoryFilter"> Category </label>
+
+            <input
+              id="categoryFilter"
+              type="text"
+              placeholder="e.g. historical"
+            />
+          </div>
+
+          <button id="filterBtn" class="secondary-btn" type="button">
+            Apply filters
+          </button>
+
+          <button id="clearFiltersBtn" class="text-btn" type="button">
+            Clear
+          </button>
+        </div>
+
+        <div id="searchMessage" class="message" aria-live="polite">
+          Search for countries or places to get started.
+        </div>
+
+        <!-- SEARCH RESULTS -->
+        <div class="results-grid">
+          <section>
+            <div class="subheading">
+              <h3>Countries</h3>
+              <span id="countryCount" class="count">0</span>
+            </div>
+
+            <div id="countryResults" class="cards"></div>
+          </section>
+
+          <section>
+            <div class="subheading">
+              <h3>Tourist places</h3>
+              <span id="placeCount" class="count">0</span>
+            </div>
+
+            <div id="placeResults" class="cards"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ================= FAVORITES ================= -->
+
+      <section class="panel" id="panel-favorites">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">YOUR SAVED DESTINATIONS</p>
+            <h2>Favorites</h2>
+          </div>
+
+          <span class="api-label"> PHP REST · :8002 </span>
+        </div>
+
+        <div class="two-columns">
+          <!-- COUNTRY FAVORITES -->
+          <section>
+            <div class="subheading">
+              <h3>Favorite countries</h3>
+
+              <button id="loadCountryFavorites" class="small-btn">
+                Refresh
+              </button>
+            </div>
+
+            <div id="countryFavorites" class="cards"></div>
+          </section>
+
+          <!-- PLACE FAVORITES -->
+          <section>
+            <div class="subheading">
+              <h3>Favorite places</h3>
+
+              <button id="loadPlaceFavorites" class="small-btn">Refresh</button>
+            </div>
+
+            <div id="placeFavorites" class="cards"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ================= HISTORY ================= -->
+
+      <section class="panel" id="panel-history">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">RECENT ACTIVITY</p>
+            <h2>Search history</h2>
+          </div>
+
+          <span class="api-label"> PHP REST · :8002 </span>
+        </div>
+
+        <div class="toolbar">
+          <p class="muted">
+            Your searches are saved in the catalogue database.
+          </p>
+
+          <button id="clearHistoryBtn" class="danger-btn">Clear history</button>
+        </div>
+
+        <div id="historyResults" class="cards"></div>
+      </section>
+
+      <!-- ================= COMPARE ================= -->
+
+      <section class="panel" id="panel-compare">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">MAKE A DECISION</p>
+            <h2>Compare destinations</h2>
+          </div>
+
+          <span class="api-label"> Select from discovered places </span>
+        </div>
+
+        <p class="muted">
+          Use the Compare button on place cards. Select up to three places.
+        </p>
+
+        <div id="compareResults" class="compare-grid empty-state">
+          No places selected yet. Search and add places to compare.
+        </div>
+      </section>
+
+      <!-- ================= MULE SERVICES ================= -->
+
+      <section class="panel" id="panel-services">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">SOA INTEGRATION</p>
+            <h2>Integrated services</h2>
+          </div>
+
+          <span class="api-label"> Mule ESB · :8090 </span>
+        </div>
+
+        <p class="muted">
+          These requests use your existing Mule ESB endpoints. Country
+          information is integrated with the SOAP service.
+        </p>
+
+        <div class="service-form">
+          <div class="field">
+            <label for="service"> Choose a service </label>
+
+            <select id="service">
+              <option value="country-info">Country Information</option>
+
+              <option value="country-capital">Country Capital</option>
+
+              <option value="country-currency">Country Currency</option>
+
+              <option value="country-flag">Country Flag</option>
+
+              <option value="country-full-info">
+                Full Country Information
+              </option>
+
+              <option value="currency-name">Currency Name</option>
+
+              <option value="country-list">Country List</option>
+
+              <option value="country-continents">Continent List</option>
+
+              <option value="places">Tourist Places (Mule)</option>
+
+              <option value="events">Events by Place ID</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="parameter"> Parameter </label>
+
+            <input type="text" id="parameter" placeholder="Enter a value" />
+          </div>
+
+          <button id="sendBtn" class="primary-btn" type="button">
+            Send request
+          </button>
+        </div>
+
+        <h3 class="response-title">Service response</h3>
+
+        <pre id="response" class="response">
+Your response will appear here...</pre
+        >
+      </section>
+
+      <!-- ================= PLACE DETAILS MODAL ================= -->
+
+      <section
+        id="detailModal"
+        class="modal hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="detailTitle"
+      >
+        <div class="modal-card">
+          <button
+            id="closeDetail"
+            class="modal-close"
+            aria-label="Close"
+            type="button"
+          >
+            ×
+          </button>
+
+          <p class="eyebrow">PLACE DETAILS</p>
+
+          <h2 id="detailTitle">Place</h2>
+
+          <div id="detailContent"></div>
+
+          <!-- ADD REVIEW -->
+          <form id="commentForm" class="comment-form">
+            <h3>Add a review</h3>
+
+            <input
+              id="commentAuthor"
+              type="text"
+              placeholder="Your name"
+              required
+            />
+
+            <select id="commentRating" required>
+              <option value="5">5 - Excellent</option>
+
+              <option value="4">4 - Very good</option>
+
+              <option value="3">3 - Good</option>
+
+              <option value="2">2 - Fair</option>
+
+              <option value="1">1 - Poor</option>
+            </select>
+
+            <textarea
+              id="commentText"
+              placeholder="Write your review..."
+              rows="3"
+              required
+            ></textarea>
+
+            <button class="primary-btn" type="submit">Submit review</button>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <!-- FOOTER -->
+    <footer>
+      World Explorer · Consumer application for REST, SOAP and ESB services
+    </footer>
+
+    <!-- JAVASCRIPT -->
+    <script src="script.js"></script>
+  </body>
+</html>
